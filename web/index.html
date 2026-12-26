@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PHANTOM-CIPHER // Matrix Crypto Workbench</title>
+  <style>
+    :root { --bg:#020604; --panel:rgba(4,14,9,0.92); --border:#0c4d2e; --neon:#00ff78; --cyan:#00f0ff; --dim:#5f9e7b; --red:#ff4066; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:#d8ffe8; font-family:"SF Mono",Menlo,Consolas,monospace; min-height:100vh; overflow-x:hidden; }
+    canvas#rain { position:fixed; inset:0; z-index:0; opacity:0.24; pointer-events:none; }
+    .wrap { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:28px 20px; }
+    header { border:1px solid var(--border); background:var(--panel); padding:18px 22px; margin-bottom:20px; box-shadow:0 0 24px rgba(0,255,120,0.08); }
+    h1 { color:var(--neon); font-size:20px; letter-spacing:2px; }
+    .sub { color:var(--cyan); font-size:12px; margin-top:6px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+    .card { border:1px solid var(--border); background:var(--panel); padding:18px; }
+    .card h2 { color:var(--cyan); font-size:13px; letter-spacing:1.4px; margin-bottom:12px; border-bottom:1px solid #0a3320; padding-bottom:6px; }
+    label { display:block; font-size:11px; color:var(--dim); margin:8px 0 4px; }
+    textarea, input { width:100%; background:#010805; border:1px solid #0d4026; color:var(--neon); font-family:inherit; font-size:12px; padding:8px; outline:none; }
+    textarea:focus, input:focus { border-color:var(--cyan); }
+    .row { display:flex; gap:8px; margin-top:10px; }
+    button { background:#042414; border:1px solid var(--neon); color:var(--neon); padding:7px 12px; font-family:inherit; font-size:11px; cursor:pointer; letter-spacing:1px; }
+    button:hover { background:var(--neon); color:#000; }
+    pre { margin-top:10px; background:#000; border:1px solid #092c1b; padding:10px; font-size:11px; color:#9dffcb; white-space:pre-wrap; word-break:break-all; min-height:64px; }
+    .meter { height:6px; background:#061f12; margin-top:8px; }
+    .meter > div { height:100%; background:linear-gradient(90deg,var(--neon),var(--cyan)); width:0%; transition:width .25s; }
+  </style>
+</head>
+<body>
+  <canvas id="rain"></canvas>
+  <div class="wrap">
+    <header>
+      <h1>PHANTOM-CIPHER // APPLIED CRYPTOGRAPHY WORKBENCH</h1>
+      <div class="sub">AES-256-GCM (Web Crypto PBKDF2-SHA256) · SHAMIR GF(256) THRESHOLD SPLITTING · SHANNON ENTROPY PROFILER</div>
+    </header>
+    <div class="grid">
+      <section class="card">
+        <h2>[01] AES-256-GCM AUTHENTICATED ENVELOPE</h2>
+        <label>PLAINTEXT / JSON ENVELOPE</label>
+        <textarea id="aead-in" rows="4">Zero-trust telemetry payload // clearance: SIGINT-4</textarea>
+        <label>PASSPHRASE (PBKDF2 200K ITERATIONS)</label>
+        <input id="aead-pass" type="password" value="phantom-matrix-key" />
+        <div class="row">
+          <button onclick="doEncrypt()">SEAL AES-GCM</button>
+          <button onclick="doDecrypt()">OPEN & VERIFY</button>
+        </div>
+        <pre id="aead-out">Ready.</pre>
+      </section>
+
+      <section class="card">
+        <h2>[02] SHAMIR GF(256) THRESHOLD SECRET SHARING</h2>
+        <label>SECRET MATERIAL</label>
+        <input id="sss-secret" value="ROOT-CA-RECOVERY-SEED-2026" />
+        <div class="row">
+          <div style="flex:1"><label>THRESHOLD (K)</label><input id="sss-k" type="number" value="3" min="2" max="10" /></div>
+          <div style="flex:1"><label>SHARES (N)</label><input id="sss-n" type="number" value="5" min="2" max="10" /></div>
+        </div>
+        <div class="row">
+          <button onclick="doSplit()">SPLIT GF(256)</button>
+          <button onclick="doCombine()">INTERPOLATE (X=0)</button>
+        </div>
+        <pre id="sss-out">Ready.</pre>
+      </section>
+
+      <section class="card">
+        <h2>[03] SHANNON ENTROPY & CRYPTANALYSIS PROFILER</h2>
+        <label>INPUT PAYLOAD / CIPHERTEXT / TOKEN</label>
+        <textarea id="ent-in" rows="4" oninput="analyzeEntropy()">a9f4k2m8x1q7z3p6w0v5r9t2y8u1n4b7c3e6g0h2j5l8</textarea>
+        <div class="meter"><div id="ent-bar"></div></div>
+        <pre id="ent-out"></pre>
+      </section>
+    </div>
+  </div>
+  <script>
+    // Matrix Digital Rain Canvas
+    const c = document.getElementById('rain'), ctx = c.getContext('2d');
+    const glyphs = 'アイウエオカキクケコ0123456789ABCDEF#$%';
+    let cols, drops;
+    function resize() { c.width = innerWidth; c.height = innerHeight; cols = Math.floor(c.width / 16); drops = Array(cols).fill(1); }
+    addEventListener('resize', resize); resize();
+    setInterval(() => {
+      ctx.fillStyle = 'rgba(2, 6, 4, 0.08)'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#00ff78'; ctx.font = '14px monospace';
+      drops.forEach((y, i) => {
+        ctx.fillText(glyphs[Math.floor(Math.random() * glyphs.length)], i * 16, y * 16);
+        if (y * 16 > c.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      });
+    }, 45);
+
+    const b64 = u => btoa(String.fromCharCode(...u));
+    const unb64 = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+
+    async function deriveKey(pass, salt) {
+      const mat = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey({ name:'PBKDF2', salt, iterations:200000, hash:'SHA-256' }, mat, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+    }
+    async function doEncrypt() {
+      const pt = new TextEncoder().encode(document.getElementById('aead-in').value);
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(document.getElementById('aead-pass').value, salt);
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, pt));
+      const env = JSON.stringify({ alg:'AES-256-GCM', kdf:'PBKDF2-SHA256-200K', salt:b64(salt), iv:b64(iv), ct:b64(ct) }, null, 2);
+      document.getElementById('aead-out').textContent = env;
+      document.getElementById('aead-in').value = env;
+    }
+    async function doDecrypt() {
+      try {
+        const env = JSON.parse(document.getElementById('aead-in').value);
+        const key = await deriveKey(document.getElementById('aead-pass').value, unb64(env.salt));
+        const pt = await crypto.subtle.decrypt({ name:'AES-GCM', iv:unb64(env.iv) }, key, unb64(env.ct));
+        document.getElementById('aead-out').textContent = 'AUTHENTICATED PLAINTEXT:\n' + new TextDecoder().decode(pt);
+      } catch (e) { document.getElementById('aead-out').textContent = 'AUTH TAG FAILURE: ' + e.message; }
+    }
+
+    // GF(256) Shamir in browser
+    const gfMul = (a, b) => { let r = 0; for (let i = 0; i < 8; i++) { if (b & 1) r ^= a; const hi = a & 0x80; a = (a << 1) & 0xff; if (hi) a ^= 0x1b; b >>= 1; } return r; };
+    const gfPow = (a, p) => { let r = 1, b = a; while (p > 0) { if (p & 1) r = gfMul(r, b); b = gfMul(b, b); p >>= 1; } return r; };
+    const gfDiv = (a, b) => gfMul(a, gfPow(b, 254));
+    let lastShares = [];
+    function doSplit() {
+      const data = new TextEncoder().encode(document.getElementById('sss-secret').value);
+      const k = Math.max(2, +document.getElementById('sss-k').value), n = Math.max(k, +document.getElementById('sss-n').value);
+      const out = Array.from({ length: n }, () => new Uint8Array(data.length));
+      for (let i = 0; i < data.length; i++) {
+        const rand = crypto.getRandomValues(new Uint8Array(k - 1));
+        const coeffs = [data[i], ...rand];
+        for (let x = 1; x <= n; x++) {
+          let y = 0; for (let j = coeffs.length - 1; j >= 0; j--) y = gfMul(y, x) ^ coeffs[j];
+          out[x - 1][i] = y;
+        }
+      }
+      lastShares = out.map((arr, idx) => [idx + 1, arr]);
+      document.getElementById('sss-out').textContent = lastShares.map(([x, a]) => `SHARE #${x}: ${Array.from(a).map(v => v.toString(16).padStart(2,'0')).join('')}`).join('\n');
+    }
+    function doCombine() {
+      if (!lastShares.length) return;
+      const k = Math.max(2, +document.getElementById('sss-k').value);
+      const subset = lastShares.slice(0, k);
+      const len = subset[0][1].length, rec = new Uint8Array(len);
+      for (let p = 0; p < len; p++) {
+        let acc = 0;
+        for (let i = 0; i < subset.length; i++) {
+          let num = 1, den = 1;
+          for (let j = 0; j < subset.length; j++) { if (i === j) continue; num = gfMul(num, subset[j][0]); den = gfMul(den, subset[i][0] ^ subset[j][0]); }
+          acc ^= gfMul(subset[i][1][p], gfDiv(num, den));
+        }
+        rec[p] = acc;
+      }
+      document.getElementById('sss-out').textContent = `RECOVERED FROM FIRST ${k} SHARES:\n` + new TextDecoder().decode(rec);
+    }
+
+    function analyzeEntropy() {
+      const s = document.getElementById('ent-in').value;
+      const bytes = new TextEncoder().encode(s);
+      const counts = {}; bytes.forEach(b => counts[b] = (counts[b] || 0) + 1);
+      let H = 0; for (const k in counts) { const p = counts[k] / bytes.length; H -= p * Math.log2(p); }
+      const pct = Math.min(100, (H / 8) * 100);
+      document.getElementById('ent-bar').style.width = pct.toFixed(1) + '%';
+      document.getElementById('ent-out').textContent = `BYTES: ${bytes.length} | UNIQUE: ${Object.keys(counts).length}\nSHANNON ENTROPY: ${H.toFixed(4)} bits/byte (${pct.toFixed(1)}% of max)\nCLASS: ${H >= 6.5 ? 'CRYPTOGRAPHIC / HIGH RANDOMNESS' : H >= 4.2 ? 'HIGH-ENTROPY TOKEN / BASE64 / DGA' : 'STRUCTURED / LOW-ENTROPY TEXT'}`;
+    }
+    analyzeEntropy();
+  </script>
+</body>
+</html>
