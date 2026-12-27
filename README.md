@@ -34,6 +34,17 @@ python3 phantom_cipher.py ui --port 8441
 python3 -m unittest -v
 ```
 
+## Version History
+
+| Version | Date | Highlights & Feature Additions |
+| :--- | :--- | :--- |
+| **`v2.4.0`** | `2026-03` | Hardened constant-time MAC verification in HKDF-SHA256 EtM envelopes and upgraded Matrix Web Crypto Workbench diagnostics. |
+| **`v2.0.0`** | `2024-12` | Launched interactive Matrix Web Crypto Workbench (`ui --port`) supporting browser-side Shamir splitting and Merkle proof audits. |
+| **`v1.5.0`** | `2023-08` | Implemented RFC 6962-style SHA-256 Merkle audit-tree builder and inclusion-proof verifier. |
+| **`v1.0.0`** | `2022-05` | First stable release: from-scratch GF(2^8) Shamir k-of-n secret sharing, HKDF-SHA256 Encrypt-then-MAC envelopes, and full unit tests. |
+| **`v0.6.0`** | `2021-04` | Added Lagrange polynomial interpolation over GF(256) with AES irreducible polynomial `0x11b`. |
+| **`v0.1.0`** | `2020-08` | Initial zero-dependency RFC 5869 HKDF-SHA256 key derivation and authenticated stream-envelope prototype. |
+
 ## License
 
 MIT
